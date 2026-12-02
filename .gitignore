@@ -1,0 +1,43 @@
+# Visual Studio / C++ Build Artifacts
+.vs/
+build/
+Debug/
+Release/
+x64/
+x86/
+Win32/
+ipch/
+*.user
+*.suo
+*.sln.docstates
+*.VC.db
+*.VC.opendb
+*.obj
+*.pdb
+*.ilk
+*.exe
+*.dll
+*.lib
+*.exp
+*.tlog
+*.log
+*.lastbuildstate
+*.recipe
+*.metagen
+*.aps
+*.ncb
+*.sdf
+*.opensdf
+*.cache
+
+# Generated output images (keep folder via .gitkeep)
+data/output/*.png
+data/output/*.jpg
+data/output/*.jpeg
+data/output/*.bmp
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp
