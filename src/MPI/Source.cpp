@@ -86,7 +86,7 @@ int main(int argc, char** argv)
 
 		System::String^ imagePath;
 		std::string img;
-		img = "data//input//test.png";
+		img = "data//input//lena.png";
 
 		imagePath = marshal_as<System::String^>(img);
 		int* imageData = inputImage(&ImageWidth, &ImageHeight, imagePath);
