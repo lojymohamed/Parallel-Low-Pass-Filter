@@ -10,6 +10,7 @@
 #using <System.dll>
 #using <System.Drawing.dll>
 #using <System.Windows.Forms.dll>
+#define K 11 // Must be odd
 using namespace std;
 using namespace msclr::interop;
 
@@ -22,8 +23,6 @@ int* inputImage(int* w, int* h, System::String^ imagePath) //put the size of ima
 	//*********************************************************Read Image and save it to local arrays*************************
 	System::Drawing::Bitmap BM(imagePath);
 
-	OriginalImageWidth = BM.Width;
-	OriginalImageHeight = BM.Height;
 	*w = BM.Width;
 	*h = BM.Height;
 	int* Red = new int[BM.Height * BM.Width];
@@ -35,10 +34,6 @@ int* inputImage(int* w, int* h, System::String^ imagePath) //put the size of ima
 		for (int j = 0; j < BM.Width; j++)
 		{
 			System::Drawing::Color c = BM.GetPixel(j, i);
-
-			Red[i * BM.Width + j] = c.R;
-			Blue[i * BM.Width + j] = c.B;
-			Green[i * BM.Width + j] = c.G;
 
 			input[i * BM.Width + j] = ((c.R + c.B + c.G) / 3); //gray scale value equals the average of RGB values
 		}
@@ -82,16 +77,45 @@ int main()
 
 	imagePath = marshal_as<System::String^>(img);
 	int* imageData = inputImage(&ImageWidth, &ImageHeight, imagePath);
+	int* imageOutput = new int[ImageHeight * ImageWidth];
 
 	start_s = clock();
 	/*
 		TODO: Implement Sequential Low Pass Filter here
 	*/
+
+	int kernelSize = K * K;
+	int radius = K / 2;
+	int x, y, sum;
+
+	for (int i = 0; i < ImageHeight; i++)
+	{
+		for (int j = 0; j < ImageWidth; j++)
+		{
+			sum = 0;
+			for (int dj = -radius; dj <= radius; dj++)
+			{
+				for (int di = -radius; di <= radius; di++)
+				{
+					x = j + dj;
+					y = i + di;
+					if (0 <= x && x < ImageWidth && 0 <= y && y < ImageHeight)
+					{
+						sum += imageData[y * ImageWidth + x];
+					}
+				}
+			}
+
+			imageOutput[i * ImageWidth + j] = round((1.0 / kernelSize) * sum);
+		}
+	}
+
 	stop_s = clock();
 	TotalTime += (stop_s - start_s) / double(CLOCKS_PER_SEC) * 1000;
-	createImage(imageData, ImageWidth, ImageHeight, 1);
+	createImage(imageOutput, ImageWidth, ImageHeight, 1);
 	cout << "time: " << TotalTime << endl;
 
-	free(imageData);
+	delete[] imageData;
+	delete[] imageOutput;
 	return 0;
 }
