@@ -89,6 +89,8 @@ int main(int argc, char** argv)
 		return 1;
 	}
 	int ImageWidth = 0, ImageHeight = 0;
+	int start_s, stop_s, TotalTime = 0;
+
 	int* imageData = nullptr;
 	int* outputData = nullptr;
 
@@ -157,15 +159,110 @@ int main(int argc, char** argv)
 	}
 	// Start timing across all processes
 	MPI_Barrier(MPI_COMM_WORLD);
-	double startTime = MPI_Wtime();
+	start_s = clock();
+
 	// Distribute image pixels (including halo rows) from Rank 0 to all processes
 	// Each process receives its assigned pixels in localInput
 	// sendCounts and sendDispls specify how much data to send and where it starts
 	MPI_Scatterv(imageData, sendCounts, sendDispls, MPI_INT,
 		localInput, myInCount, MPI_INT, 0, MPI_COMM_WORLD);
-	
+
+	// Calculate the total number of elements in the kernel
+	int kernelArea = kernelSize * kernelSize;
+
+	// Apply the low pass filter on the assigned rows
+	// Process only the rows assigned to this process.
+	// Halo rows are used only to access neighboring pixels.
+	for (int i = 0; i < myRows; i++)
+	{
+		for (int j = 0; j < ImageWidth; j++)
+		{
+			// Initialize the sum of neighboring pixels
+			long long sum = 0;
+
+			// Get the global position of the current pixel
+			int globalY = myStart + i;
+			int globalX = j;
+
+			// Move through all elements of the kernel
+			for (int ki = -radius; ki <= radius; ki++)
+			{
+				for (int kj = -radius; kj <= radius; kj++)
+				{
+					// Calculate the position of the neighboring pixel
+					int neighborY = globalY + ki;
+					int neighborX = globalX + kj;
+
+					// Handle image borders using border replication
+					if (neighborY < 0)
+						neighborY = 0;
+
+					if (neighborY >= ImageHeight)
+						neighborY = ImageHeight - 1;
+
+					if (neighborX < 0)
+						neighborX = 0;
+
+					if (neighborX >= ImageWidth)
+						neighborX = ImageWidth - 1;
+
+					// Convert the global row position to local row position
+					int localY = neighborY - myInStart;
+
+					// Get the neighboring pixel from the local input array
+					int pixel = localInput[localY * ImageWidth + neighborX];
+
+					// Add the pixel value to the sum
+					sum += pixel;
+				}
+			}
+
+			// Divide the sum by the kernel area to get the average
+			// Store the filtered pixel in the local output array
+			localOutput[i * ImageWidth + j] = (int)(sum / kernelArea);
+		}
+	}
+
+	// Gather the filtered pixels from all processes to Rank 0
+	// Each process sends its output rows to their correct positions
+	MPI_Gatherv(localOutput, myOutCount, MPI_INT,
+		outputData, recvCounts, recvDispls, MPI_INT,
+		0, MPI_COMM_WORLD);
+
+	// Wait until all processes finish their work
+	MPI_Barrier(MPI_COMM_WORLD);
+
+	// Calculate the total execution time
+	stop_s = clock();
+	TotalTime += (stop_s - start_s) / double(CLOCKS_PER_SEC) * 1000;
+
+	// Rank 0 saves the final filtered image
+	if (rank == 0)
+	{
+		createImage(outputData, ImageWidth, ImageHeight, 3);
+
+		cout << "Kernel Size: " << kernelSize << "x" << kernelSize << endl;
+		cout << "Number of Processes: " << size << endl;
+
+		cout << "Execution Time: " << TotalTime << " seconds" << endl;
+	}
+
+	// Free the memory allocated by each process
 	delete[] localInput;
 	delete[] localOutput;
+
+	// Free the memory allocated by Rank 0
+	if (rank == 0)
+	{
+		delete[] imageData;
+		delete[] outputData;
+
+		delete[] sendCounts;
+		delete[] sendDispls;
+		delete[] recvCounts;
+		delete[] recvDispls;
+	}
+
 	MPI_Finalize();
 	return 0;
 }
