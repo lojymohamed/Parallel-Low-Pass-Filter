@@ -103,24 +103,38 @@ int main()
 	imagePath = marshal_as<System::String^>(img);
 	int* imageData = inputImage(&ImageWidth, &ImageHeight, imagePath);
 
+	int kernelSize;
+
+	cout << "Enter kernel size (3, 5, 7, 9, ...): ";
+	cin >> kernelSize;
+	// Validate kernel size
+	while (kernelSize <= 0 || kernelSize % 2 == 0)
+	{
+		cout << "Please enter a positive odd number: ";
+		cin >> kernelSize;
+	}
+	int offset = kernelSize / 2;
+	int kernelElements = kernelSize * kernelSize;
+
+
 	start_s = clock();
 	///////////
 	int* output = new int[ImageWidth * ImageHeight];
-	#pragma omp parallel
+	#pragma omp parallel shared(imageData, output, ImageWidth, ImageHeight, kernelSize, offset)
 		{
-	#pragma omp for schedule(static)
+#pragma omp for schedule(static)
 			for (int i = 0; i < ImageHeight; i++)
 			{
 				for (int j = 0; j < ImageWidth; j++)
 				{
 					int sum = 0;
 
-					// get the 3x3 neighbors
-					// make the indeces of kernel from -1 to 1 rows and columns 
+					// get the kernelSize x kernelSize neighbors
+					// make the indeces of kernel from -offset to offset rows and columns
 
-					for (int ki = -1; ki <= 1; ki++)
+					for (int ki = -offset; ki <= offset; ki++)
 					{
-						for (int kj = -1; kj <= 1; kj++)
+						for (int kj = -offset; kj <= offset; kj++)
 						{
 							int ni = i + ki;
 							int nj = j + kj;
@@ -136,8 +150,8 @@ int main()
 						}
 					}
 
-					// Calculate the average of the 9 values
-					output[i * ImageWidth + j] = sum / 9;
+					// Calculate the average of the kernelSize x kernelSize values
+					output[i * ImageWidth + j] = sum / kernelElements;
 				}
 			}
 		}
