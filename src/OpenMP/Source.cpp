@@ -70,28 +70,8 @@ void createImage(int* image, int width, int height, int index)
 	cout << "result Image Saved " << index << endl;
 }
 
-// Visual Studio may start the program from a different folder (for example src\OpenMP),
-// so move to the repository root: the first folder above the .exe that contains data\input.
-void goToProjectRoot()
-{
-	System::String^ dir = System::AppDomain::CurrentDomain->BaseDirectory;
-	while (dir != nullptr)
-	{
-		if (System::IO::Directory::Exists(System::IO::Path::Combine(dir, "data\\input")))
-		{
-			System::IO::Directory::SetCurrentDirectory(dir);
-			return;
-		}
-		System::IO::DirectoryInfo^ parent = System::IO::Directory::GetParent(dir);
-		dir = (parent == nullptr) ? nullptr : parent->FullName;
-	}
-	cout << "Warning: could not find the data\\input folder" << endl;
-}
-
 int main()
 {
-	goToProjectRoot();
-
 	int ImageWidth = 4, ImageHeight = 4;
 
 	int start_s, stop_s, TotalTime = 0;
