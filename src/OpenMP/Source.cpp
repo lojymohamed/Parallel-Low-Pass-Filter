@@ -5,7 +5,6 @@
 #include <msclr\marshal_cppstd.h>
 #include <ctime>
 #include <omp.h>
-#pragma once
 
 #using <mscorlib.dll>
 #using <System.dll>
@@ -71,8 +70,28 @@ void createImage(int* image, int width, int height, int index)
 	cout << "result Image Saved " << index << endl;
 }
 
+// Visual Studio may start the program from a different folder (for example src\OpenMP),
+// so move to the repository root: the first folder above the .exe that contains data\input.
+void goToProjectRoot()
+{
+	System::String^ dir = System::AppDomain::CurrentDomain->BaseDirectory;
+	while (dir != nullptr)
+	{
+		if (System::IO::Directory::Exists(System::IO::Path::Combine(dir, "data\\input")))
+		{
+			System::IO::Directory::SetCurrentDirectory(dir);
+			return;
+		}
+		System::IO::DirectoryInfo^ parent = System::IO::Directory::GetParent(dir);
+		dir = (parent == nullptr) ? nullptr : parent->FullName;
+	}
+	cout << "Warning: could not find the data\\input folder" << endl;
+}
+
 int main()
 {
+	goToProjectRoot();
+
 	int ImageWidth = 4, ImageHeight = 4;
 
 	int start_s, stop_s, TotalTime = 0;
@@ -85,14 +104,50 @@ int main()
 	int* imageData = inputImage(&ImageWidth, &ImageHeight, imagePath);
 
 	start_s = clock();
-	/*
-		TODO: Implement OpenMP Parallel Low Pass Filter here (use dynamic thread count)
-	*/
+	///////////
+	int* output = new int[ImageWidth * ImageHeight];
+	#pragma omp parallel
+		{
+	#pragma omp for schedule(static)
+			for (int i = 0; i < ImageHeight; i++)
+			{
+				for (int j = 0; j < ImageWidth; j++)
+				{
+					int sum = 0;
+
+					// get the 3x3 neighbors
+					// make the indeces of kernel from -1 to 1 rows and columns 
+
+					for (int ki = -1; ki <= 1; ki++)
+					{
+						for (int kj = -1; kj <= 1; kj++)
+						{
+							int ni = i + ki;
+							int nj = j + kj;
+
+							// Check if the neighbor is inside the image
+							if (ni >= 0 && ni < ImageHeight &&
+								nj >= 0 && nj < ImageWidth)
+							{
+								sum += imageData[ni * ImageWidth + nj];
+							}
+
+							// Otherwise, its value is zero no need to add anything to the sum
+						}
+					}
+
+					// Calculate the average of the 9 values
+					output[i * ImageWidth + j] = sum / 9;
+				}
+			}
+		}
+
 	stop_s = clock();
 	TotalTime += (stop_s - start_s) / double(CLOCKS_PER_SEC) * 1000;
-	createImage(imageData, ImageWidth, ImageHeight, 2);
+	createImage(output, ImageWidth, ImageHeight, 2);
 	cout << "time: " << TotalTime << endl;
 
-	free(imageData);
+	delete[] output;
+	delete[] imageData;
 	return 0;
 }
