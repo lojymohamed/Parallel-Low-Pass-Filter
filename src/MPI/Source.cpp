@@ -193,27 +193,32 @@ int main(int argc, char** argv)
 					int neighborY = globalY + ki;
 					int neighborX = globalX + kj;
 
-					// Handle image borders using border replication
-					if (neighborY < 0)
-						neighborY = 0;
+					//// Handle image borders using border replication
+					//if (neighborY < 0)
+					//	neighborY = 0;
 
-					if (neighborY >= ImageHeight)
-						neighborY = ImageHeight - 1;
+					//if (neighborY >= ImageHeight)
+					//	neighborY = ImageHeight - 1;
 
-					if (neighborX < 0)
-						neighborX = 0;
+					//if (neighborX < 0)
+					//	neighborX = 0;
 
-					if (neighborX >= ImageWidth)
-						neighborX = ImageWidth - 1;
+					//if (neighborX >= ImageWidth)
+					//	neighborX = ImageWidth - 1;
 
-					// Convert the global row position to local row position
-					int localY = neighborY - myInStart;
+					// Handle image borders using zero padding
+					if (neighborY >= 0 && neighborY < ImageHeight &&
+						neighborX >= 0 && neighborX < ImageWidth)
+					{
+						// Convert the global row position to local row position
+						int localY = neighborY - myInStart;
 
-					// Get the neighboring pixel from the local input array
-					int pixel = localInput[localY * ImageWidth + neighborX];
+						// Get the neighboring pixel from the local input array
+						int pixel = localInput[localY * ImageWidth + neighborX];
 
-					// Add the pixel value to the sum
-					sum += pixel;
+						// Add the pixel value to the sum
+						sum += pixel;
+					}
 				}
 			}
 
