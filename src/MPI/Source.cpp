@@ -27,19 +27,12 @@ int* inputImage(int* w, int* h, System::String^ imagePath) //put the size of ima
 	OriginalImageHeight = BM.Height;
 	*w = BM.Width;
 	*h = BM.Height;
-	int* Red = new int[BM.Height * BM.Width];
-	int* Green = new int[BM.Height * BM.Width];
-	int* Blue = new int[BM.Height * BM.Width];
 	input = new int[BM.Height * BM.Width];
 	for (int i = 0; i < BM.Height; i++)
 	{
 		for (int j = 0; j < BM.Width; j++)
 		{
 			System::Drawing::Color c = BM.GetPixel(j, i);
-
-			Red[i * BM.Width + j] = c.R;
-			Blue[i * BM.Width + j] = c.B;
-			Green[i * BM.Width + j] = c.G;
 
 			input[i * BM.Width + j] = ((c.R + c.B + c.G) / 3); //gray scale value equals the average of RGB values
 		}
@@ -249,7 +242,7 @@ int main(int argc, char** argv)
 		cout << "Kernel Size: " << kernelSize << "x" << kernelSize << endl;
 		cout << "Number of Processes: " << size << endl;
 
-		cout << "Execution Time: " << TotalTime << " seconds" << endl;
+		cout << "Execution Time: " << TotalTime << " milliseconds" << endl;
 	}
 
 	// Free the memory allocated by each process
