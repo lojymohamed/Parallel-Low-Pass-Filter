@@ -100,9 +100,17 @@ int main()
 	start_s = clock();
 	///////////
 	int* output = new int[ImageWidth * ImageHeight];
-	#pragma omp parallel shared(imageData, output, ImageWidth, ImageHeight, kernelSize, offset)
-		{
-#pragma omp for schedule(static)
+	omp_set_num_threads(8);
+#pragma omp parallel shared(imageData, output, ImageWidth, ImageHeight, kernelSize, offset)
+	{
+	//only one thread should execute this
+	#pragma omp single
+			{
+				//print number of threads executing the parallel region
+				cout << "Number of threads executing the parallel region: "
+					<< omp_get_num_threads() << endl;
+			}
+	#pragma omp for schedule(static)
 			for (int i = 0; i < ImageHeight; i++)
 			{
 				for (int j = 0; j < ImageWidth; j++)
