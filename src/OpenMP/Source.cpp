@@ -95,10 +95,17 @@ int main(int argc, char** argv)
 	int offset = kernelSize / 2;
 	int kernelElements = kernelSize * kernelSize;
 	int* output = new int[ImageWidth * ImageHeight];
-	
+	omp_set_num_threads(8);
 	start_s = clock();
-	#pragma omp parallel shared(imageData, output, ImageWidth, ImageHeight, kernelSize, offset)
+#pragma omp parallel shared(imageData, output, ImageWidth, ImageHeight, kernelSize, offset)
+	{
+		//only one thread should execute this
+#pragma omp single
 		{
+			//print number of threads executing the parallel region
+			cout << "Number of threads executing the parallel region: "
+				<< omp_get_num_threads() << endl;
+		}
 #pragma omp for schedule(static) collapse(2)
 			for (int i = 0; i < ImageHeight; i++)
 			{
