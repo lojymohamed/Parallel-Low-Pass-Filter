@@ -1,0 +1,4 @@
+Output image saved successfully!
+Kernel Size: 5x5
+Number of Processes: 4
+Execution Time: 6 milliseconds

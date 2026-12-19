@@ -27,9 +27,6 @@ int* inputImage(int* w, int* h, System::String^ imagePath) //put the size of ima
 	OriginalImageHeight = BM.Height;
 	*w = BM.Width;
 	*h = BM.Height;
-	int* Red = new int[BM.Height * BM.Width];
-	int* Green = new int[BM.Height * BM.Width];
-	int* Blue = new int[BM.Height * BM.Width];
 	input = new int[BM.Height * BM.Width];
 	for (int i = 0; i < BM.Height; i++)
 	{
@@ -37,17 +34,13 @@ int* inputImage(int* w, int* h, System::String^ imagePath) //put the size of ima
 		{
 			System::Drawing::Color c = BM.GetPixel(j, i);
 
-			Red[i * BM.Width + j] = c.R;
-			Blue[i * BM.Width + j] = c.B;
-			Green[i * BM.Width + j] = c.G;
-
 			input[i * BM.Width + j] = ((c.R + c.B + c.G) / 3); //gray scale value equals the average of RGB values
 		}
 	}
 	return input;
 }
 
-void createImage(int* image, int width, int height, int index)
+void createImage(int* image, int width, int height, System::String^ outputPath)
 {
 	System::Drawing::Bitmap MyNewImage(width, height);
 
@@ -56,19 +49,23 @@ void createImage(int* image, int width, int height, int index)
 		for (int j = 0; j < MyNewImage.Width; j++)
 		{
 			if (image[i * width + j] < 0)
-			{
 				image[i * width + j] = 0;
-			}
+
 			if (image[i * width + j] > 255)
-			{
 				image[i * width + j] = 255;
-			}
-			System::Drawing::Color c = System::Drawing::Color::FromArgb(image[i * MyNewImage.Width + j], image[i * MyNewImage.Width + j], image[i * MyNewImage.Width + j]);
+
+			System::Drawing::Color c =
+				System::Drawing::Color::FromArgb(
+					image[i * width + j],
+					image[i * width + j],
+					image[i * width + j]);
+
 			MyNewImage.SetPixel(j, i, c);
 		}
 	}
-	MyNewImage.Save("data//output//outputRes" + index + ".png");
-	cout << "result Image Saved " << index << endl;
+
+	MyNewImage.Save(outputPath);
+	cout << "Output image saved successfully!" << endl;
 }
 
 int main(int argc, char** argv)
@@ -99,7 +96,7 @@ int main(int argc, char** argv)
 	{
 		std::string img = (argc >= 3) ? argv[2] : "data//input//lena.png";
 		System::String^ imagePath = marshal_as<System::String^>(img);
-		imageData = inputImage(&ImageWidth, &ImageHeight, imagePath);
+		imageData = inputImage(&ImageWidth, &ImageHeight, imagePath); //give a pixel array of the image and its width and height
 		outputData = new int[ImageWidth * ImageHeight];
 	}
 
@@ -127,7 +124,7 @@ int main(int argc, char** argv)
 	int myInCount = (myRows > 0) ? (myInEnd - myInStart) * ImageWidth : 0;
 	// Calculate the number of output pixels this process will produce
 	int myOutCount = myRows * ImageWidth;
-	int* localInput = new int[(myInCount > 0) ? myInCount : 1];
+	int* localInput = new int[(myInCount > 0) ? myInCount : 1]; //give process 1 element to avoid passing nullptr to MPI_Scatterv when myInCount is 0
 	int* localOutput = new int[(myOutCount > 0) ? myOutCount : 1];
 
 	// Arrays that store how many pixels each process sends or receives
@@ -193,27 +190,32 @@ int main(int argc, char** argv)
 					int neighborY = globalY + ki;
 					int neighborX = globalX + kj;
 
-					// Handle image borders using border replication
-					if (neighborY < 0)
-						neighborY = 0;
+					//// Handle image borders using border replication
+					//if (neighborY < 0)
+					//	neighborY = 0;
 
-					if (neighborY >= ImageHeight)
-						neighborY = ImageHeight - 1;
+					//if (neighborY >= ImageHeight)
+					//	neighborY = ImageHeight - 1;
 
-					if (neighborX < 0)
-						neighborX = 0;
+					//if (neighborX < 0)
+					//	neighborX = 0;
 
-					if (neighborX >= ImageWidth)
-						neighborX = ImageWidth - 1;
+					//if (neighborX >= ImageWidth)
+					//	neighborX = ImageWidth - 1;
 
-					// Convert the global row position to local row position
-					int localY = neighborY - myInStart;
+					// Handle image borders using zero padding
+					if (neighborY >= 0 && neighborY < ImageHeight &&
+						neighborX >= 0 && neighborX < ImageWidth)
+					{
+						// Convert the global row position to local row position
+						int localY = neighborY - myInStart;
 
-					// Get the neighboring pixel from the local input array
-					int pixel = localInput[localY * ImageWidth + neighborX];
+						// Get the neighboring pixel from the local input array
+						int pixel = localInput[localY * ImageWidth + neighborX];
 
-					// Add the pixel value to the sum
-					sum += pixel;
+						// Add the pixel value to the sum
+						sum += pixel;
+					}
 				}
 			}
 
@@ -236,15 +238,19 @@ int main(int argc, char** argv)
 	stop_s = clock();
 	TotalTime += (stop_s - start_s) / double(CLOCKS_PER_SEC) * 1000;
 
-	// Rank 0 saves the final filtered image
 	if (rank == 0)
 	{
-		createImage(outputData, ImageWidth, ImageHeight, 3);
+		std::string output = (argc >= 4)
+			? argv[3]
+			: "docs/images/5x5_kernel_mpi/output.png";
+
+		System::String^ outputPath = marshal_as<System::String^>(output);
+
+		createImage(outputData, ImageWidth, ImageHeight, outputPath);
 
 		cout << "Kernel Size: " << kernelSize << "x" << kernelSize << endl;
 		cout << "Number of Processes: " << size << endl;
-
-		cout << "Execution Time: " << TotalTime << " seconds" << endl;
+		cout << "Execution Time: " << TotalTime << " milliseconds" << endl;
 	}
 
 	// Free the memory allocated by each process

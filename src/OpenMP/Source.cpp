@@ -26,19 +26,12 @@ int* inputImage(int* w, int* h, System::String^ imagePath) //put the size of ima
 	OriginalImageHeight = BM.Height;
 	*w = BM.Width;
 	*h = BM.Height;
-	int* Red = new int[BM.Height * BM.Width];
-	int* Green = new int[BM.Height * BM.Width];
-	int* Blue = new int[BM.Height * BM.Width];
 	input = new int[BM.Height * BM.Width];
 	for (int i = 0; i < BM.Height; i++)
 	{
 		for (int j = 0; j < BM.Width; j++)
 		{
 			System::Drawing::Color c = BM.GetPixel(j, i);
-
-			Red[i * BM.Width + j] = c.R;
-			Blue[i * BM.Width + j] = c.B;
-			Green[i * BM.Width + j] = c.G;
 
 			input[i * BM.Width + j] = ((c.R + c.B + c.G) / 3); //gray scale value equals the average of RGB values
 		}
@@ -70,47 +63,50 @@ void createImage(int* image, int width, int height, int index)
 	cout << "result Image Saved " << index << endl;
 }
 
-int main()
+int main(int argc, char** argv)
 {
 	int ImageWidth = 4, ImageHeight = 4;
 
 	int start_s, stop_s, TotalTime = 0;
 
 	System::String^ imagePath;
-	std::string img;
-	img = "data//input//lena.png";
+	std::string img = (argc >= 4) ? argv[3] : "data//input//lena.png";
 
 	imagePath = marshal_as<System::String^>(img);
 	int* imageData = inputImage(&ImageWidth, &ImageHeight, imagePath);
 
-	int kernelSize;
-
-	cout << "Enter kernel size (3, 5, 7, 9, ...): ";
-	cin >> kernelSize;
-	// Validate kernel size
-	while (kernelSize <= 0 || kernelSize % 2 == 0)
+	// Read kernel size from CLI arg (argv[1]), default to 3 if not provided.
+	int kernelSize = (argc >= 2) ? atoi(argv[1]) : 3;
+	if (kernelSize < 3 || kernelSize % 2 == 0)
 	{
-		cout << "Please enter a positive odd number: ";
-		cin >> kernelSize;
+		cout << "Kernel size must be an odd number >= 3" << endl;
+		return 1;
 	}
+
+	// Read number of threads from CLI arg (argv[2]), default to 4 if not provided.
+	int numThreads = (argc >= 3) ? atoi(argv[2]) : 4;
+	if (numThreads < 1)
+	{
+		cout << "Number of threads must be a positive integer" << endl;
+		return 1;
+	}
+	omp_set_num_threads(numThreads);
+
 	int offset = kernelSize / 2;
 	int kernelElements = kernelSize * kernelSize;
-
-
-	start_s = clock();
-	///////////
 	int* output = new int[ImageWidth * ImageHeight];
 	omp_set_num_threads(8);
+	start_s = clock();
 #pragma omp parallel shared(imageData, output, ImageWidth, ImageHeight, kernelSize, offset)
 	{
-	//only one thread should execute this
-	#pragma omp single
-			{
-				//print number of threads executing the parallel region
-				cout << "Number of threads executing the parallel region: "
-					<< omp_get_num_threads() << endl;
-			}
-	#pragma omp for schedule(static)
+		//only one thread should execute this
+#pragma omp single
+		{
+			//print number of threads executing the parallel region
+			cout << "Number of threads executing the parallel region: "
+				<< omp_get_num_threads() << endl;
+		}
+#pragma omp for schedule(static) collapse(2)
 			for (int i = 0; i < ImageHeight; i++)
 			{
 				for (int j = 0; j < ImageWidth; j++)
@@ -147,7 +143,9 @@ int main()
 	stop_s = clock();
 	TotalTime += (stop_s - start_s) / double(CLOCKS_PER_SEC) * 1000;
 	createImage(output, ImageWidth, ImageHeight, 2);
-	cout << "time: " << TotalTime << endl;
+	cout << "Kernel Size: " << kernelSize << "x" << kernelSize << endl;
+	cout << "Number of Threads: " << numThreads << endl;
+	cout << "Execution Time: " << TotalTime << " milliseconds" << endl;
 
 	delete[] output;
 	delete[] imageData;

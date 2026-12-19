@@ -1,3 +1,6 @@
+# Executables
+*.exe
+
 # Visual Studio / C++ Build Artifacts
 .vs/
 build/
